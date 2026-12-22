@@ -2,7 +2,7 @@
 # 編譯「智慧注音」App，並放到 /Applications
 # 用法：Fixer/build_fixer_app.sh            （編譯、放到 /Applications、打開）
 #       Fixer/build_fixer_app.sh --no-copy  （只編譯，產物在 ~/Library/Caches/SmartZhuyin/fixer/）
-#       Fixer/build_fixer_app.sh --release  （給大眾下載的 dmg 與 zip：Apple 晶片＋Intel，臨時簽署、不含個人憑證）
+#       Fixer/build_fixer_app.sh --release  （給大眾下載的 dmg 與 zip：Apple 晶片＋Intel，用固定的自簽憑證簽署、不含個人資料）
 set -e
 VERSION=2.1
 ARCHS="$(uname -m)"
@@ -93,13 +93,19 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-# 有開發者憑證就用它簽，重新編譯後「輔助使用」權限不會失效；沒有就用臨時簽署（每次要重新授權）
-IDENTITY="$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')"
-[ "$1" = "--release" ] && IDENTITY=""
+# 發布版一律用固定的自簽憑證「SmartZhuyin Release」：每一版的簽署身分相同，更新後權限不會失效。
+# 換憑證等於換身分，使用者要重開權限，所以找不到時直接停下，不退回臨時簽署。
+# 自己編譯時依序找：這張憑證 → Apple 開發者憑證 → 臨時簽署（每次要重新授權）
+find_identity() { security find-identity -p codesigning | awk -v n="$1" '$0 ~ n {print $2; exit}'; }
+IDENTITY="$(find_identity '"SmartZhuyin Release"')"
+if [ -z "$IDENTITY" ] && [ "$1" = "--release" ]; then
+  echo "鑰匙圈裡找不到「SmartZhuyin Release」憑證，不能打包發布版"; exit 1
+fi
+[ -n "$IDENTITY" ] || IDENTITY="$(find_identity '"(Apple Development|Developer ID Application)')"
 codesign --force --sign "${IDENTITY:--}" "$HELPER"
 codesign --force --sign "${IDENTITY:--}" "$OUT"
 codesign --verify --deep --strict "$OUT"
-[ -n "$IDENTITY" ] || [ "$1" = "--release" ] || echo "（沒有開發者憑證，使用臨時簽署：每次更新後要重新打開輔助使用權限）"
+[ -n "$IDENTITY" ] || echo "（沒有簽署憑證，使用臨時簽署：每次更新後要重新打開輔助使用權限）"
 echo "✔ 完成：$OUT"
 
 if [ "$1" = "--release" ]; then
