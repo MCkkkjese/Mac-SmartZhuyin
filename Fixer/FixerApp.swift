@@ -7,7 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let model = AppModel()
     private var statusItem: NSStatusItem!
     private var window: NSWindow?
+    private var welcome: NSWindow?
     private let fixItem = NSMenuItem(title: "", action: #selector(fixNow), keyEquivalent: "")
+    private let updateItem = NSMenuItem(title: "", action: #selector(installUpdate), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMainMenu()
@@ -17,18 +19,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         model.fixer.warmUp()
         SmartSync.syncIfNeeded()
 
-        // 第一次開啟：預設登入時自動開啟，並顯示設定視窗
+        model.updater.start()
+
+        // 第一次開啟：預設登入時自動開啟
         let firstRun = !UserDefaults.standard.bool(forKey: "DidFirstRun")
         if firstRun {
             UserDefaults.standard.set(true, forKey: "DidFirstRun")
             model.setLaunchAtLogin(true)
         }
-        if firstRun || !model.trusted || model.hotKeyFailed { showSettings() }
+        switch model.mode {
+        case nil: showWelcome()  // 還沒選過用法
+        case .ime:
+            InputMethod.updateIfNeeded()
+            if model.hotKeyFailed { showSettings() }
+        case .fix:
+            if !model.trusted || model.hotKeyFailed { showSettings() }
+        }
     }
 
     /// 從「應用程式」再點一次就打開設定
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showSettings()
+        model.mode == nil ? showWelcome() : showSettings()
         return false
     }
 
@@ -44,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         showIcon()
         let m = NSMenu()
         m.delegate = self
+        m.addItem(updateItem)
         m.addItem(fixItem)
         m.addItem(.separator())
         m.addItem(withTitle: "設定…", action: #selector(showSettings), keyEquivalent: ",")
@@ -53,7 +65,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         statusItem.menu = m
     }
 
-    func menuWillOpen(_ menu: NSMenu) { fixItem.title = "修正目前輸入框（\(model.hotKey.display)）" }
+    func menuWillOpen(_ menu: NSMenu) {
+        fixItem.title = "修正目前輸入框（\(model.hotKey.display)）"
+        if case .ready(let v) = model.updater.state {
+            updateItem.title = "更新到 \(v) 並重新開啟"
+            updateItem.isHidden = false
+        } else {
+            updateItem.isHidden = true
+        }
+    }
+
+    @objc private func installUpdate() { model.updater.install() }
 
     /// App 圖示的單色版：實心鍵帽、鏤空的「ㄓ」，顏色由系統依選單列深淺決定
     private static let menuBarIcon: NSImage = {
@@ -143,7 +165,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         a.runModal()
     }
 
+    private func showWelcome() {
+        if welcome == nil {
+            let view = OnboardingView(model: model) { [weak self] in self?.welcome?.close() }
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = "歡迎使用智慧注音"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            welcome = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcome?.makeKeyAndOrderFront(nil)
+    }
+
     @objc private func showSettings() {
+        if model.mode == nil { return showWelcome() }
         model.refresh()
         if window == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))

@@ -21,3 +21,6 @@ mcb_tui
 build/
 build-test/
 *.log
+
+# xcodebuild 在專案目錄留下的快取
+/[0-9]*.[0-9]*-[0-9]*/

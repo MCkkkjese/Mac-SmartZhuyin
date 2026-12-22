@@ -2,9 +2,9 @@
 # 編譯「智慧注音」App，並放到 /Applications
 # 用法：Fixer/build_fixer_app.sh            （編譯、放到 /Applications、打開）
 #       Fixer/build_fixer_app.sh --no-copy  （只編譯，產物在 ~/Library/Caches/SmartZhuyin/fixer/）
-#       Fixer/build_fixer_app.sh --release  （給大眾下載的 zip：Apple 晶片＋Intel，臨時簽署、不含個人憑證）
+#       Fixer/build_fixer_app.sh --release  （給大眾下載的 dmg 與 zip：Apple 晶片＋Intel，臨時簽署、不含個人憑證）
 set -e
-VERSION=2.0.1
+VERSION=2.1
 ARCHS="$(uname -m)"
 [ "$1" = "--release" ] && ARCHS="arm64 x86_64"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,19 +12,18 @@ cd "$ROOT"
 CACHE="$HOME/Library/Caches/SmartZhuyin"
 WORK="$CACHE/fixer"
 [ "$1" = "--release" ] && WORK="$CACHE/release"
-DATA="$CACHE/build/Build/Products/Release/McBopomofo.app/Contents/Resources/data.txt"
+IME="$CACHE/build/Build/Products/Release/McBopomofo.app"
+BUILD="$(date +%Y%m%d%H%M%S)"
 
-if [ ! -f "$DATA" ]; then
-  echo "▶ 詞庫還沒產生，先編譯輸入法專案（只為了取得詞庫）…"
-  xcodebuild -project McBopomofo.xcodeproj -scheme McBopomofo -configuration Release \
-    -derivedDataPath "$CACHE/build" CODE_SIGN_IDENTITY="-" build > "$CACHE/build.log" 2>&1 \
-    || { echo "編譯失敗，詳見 $CACHE/build.log"; exit 1; }
-fi
+echo "▶ 編譯智慧輸入法（兩種晶片）"
+xcodebuild -project McBopomofo.xcodeproj -scheme McBopomofo -configuration Release \
+  -derivedDataPath "$CACHE/build" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY="-" build > "$CACHE/build.log" 2>&1 \
+  || { grep "error:" "$CACHE/build.log" | head; echo "編譯失敗，詳見 $CACHE/build.log"; exit 1; }
 
 OUT="$WORK/智慧注音.app"
 E=Source/Engine
 rm -rf "$OUT"
-mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
+mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources" "$OUT/Contents/Helpers"
 BINS=""
 for ARCH in $ARCHS; do
   echo "▶ 編譯 $ARCH"
@@ -52,12 +51,19 @@ for ARCH in $ARCHS; do
   touch "$OBJ/stamp"
   swiftc -O -parse-as-library -target "$TARGET" -import-objc-header Fixer/zhuyin_api.h \
     Source/Smart/SmartSync.swift Fixer/FixerApp.swift Fixer/SettingsView.swift Fixer/TextFixer.swift Fixer/HotKey.swift \
+    Fixer/InputMethod.swift Fixer/Updater.swift Fixer/OnboardingView.swift \
     $OBJS -lc++ -o "$OBJ/SmartZhuyin"
   BINS="$BINS $OBJ/SmartZhuyin"
 done
 lipo -create $BINS -output "$OUT/Contents/MacOS/SmartZhuyin"
-cp "$DATA" "$OUT/Contents/Resources/data.txt"
-cp LICENSE.txt "$OUT/Contents/Resources/LICENSE.txt"
+cp LICENSE.txt THIRD-PARTY-NOTICES.txt "$OUT/Contents/Resources/"
+
+# 智慧輸入法包在 App 裡，使用者選了才安裝；詞庫兩邊共用同一份
+HELPER="$OUT/Contents/Helpers/SmartZhuyin.app"
+cp -R "$IME" "$HELPER"
+cp LICENSE.txt THIRD-PARTY-NOTICES.txt "$HELPER/Contents/Resources/"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $BUILD" "$HELPER/Contents/Info.plist"
+ln -s ../Helpers/SmartZhuyin.app/Contents/Resources/data.txt "$OUT/Contents/Resources/data.txt"
 
 ICONSET="$WORK/AppIcon.iconset"
 rm -rf "$ICONSET"
@@ -79,7 +85,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
-  <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundleDevelopmentRegion</key><string>zh-Hant</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
@@ -90,8 +96,9 @@ PLIST
 # 有開發者憑證就用它簽，重新編譯後「輔助使用」權限不會失效；沒有就用臨時簽署（每次要重新授權）
 IDENTITY="$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')"
 [ "$1" = "--release" ] && IDENTITY=""
+codesign --force --sign "${IDENTITY:--}" "$HELPER"
 codesign --force --sign "${IDENTITY:--}" "$OUT"
-codesign --verify --strict "$OUT"
+codesign --verify --deep --strict "$OUT"
 [ -n "$IDENTITY" ] || [ "$1" = "--release" ] || echo "（沒有開發者憑證，使用臨時簽署：每次更新後要重新打開輔助使用權限）"
 echo "✔ 完成：$OUT"
 
@@ -100,6 +107,15 @@ if [ "$1" = "--release" ]; then
   rm -f "$WORK/SmartZhuyin-$VERSION.zip"
   ditto -c -k --norsrc --keepParent "$OUT" "$WORK/SmartZhuyin-$VERSION.zip"
   echo "✔ $WORK/SmartZhuyin-$VERSION.zip"
+  # zip 給自動更新用，dmg 給第一次安裝用（拖進「應用程式」）
+  STAGE="$WORK/dmg"
+  rm -rf "$STAGE" "$WORK/SmartZhuyin-$VERSION.dmg"
+  mkdir -p "$STAGE"
+  ditto --norsrc "$OUT" "$STAGE/智慧注音.app"
+  ln -s /Applications "$STAGE/應用程式"
+  hdiutil create -quiet -volname "智慧注音" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$WORK/SmartZhuyin-$VERSION.dmg"
+  rm -rf "$STAGE"
+  echo "✔ $WORK/SmartZhuyin-$VERSION.dmg"
 elif [ "$1" != "--no-copy" ]; then
   pkill -f "/Applications/智慧注音.app/Contents/MacOS/SmartZhuyin" 2>/dev/null || true
   rm -rf "/Applications/智慧注音.app"

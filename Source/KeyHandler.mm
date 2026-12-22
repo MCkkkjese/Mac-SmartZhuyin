@@ -925,9 +925,30 @@ InputMode InputModePlainBopomofo = @"org.smartzhuyin.inputmethod.SmartZhuyin.Pla
         _grid->cursor() == _grid->length();
 }
 
+/// 預覽欄：游標前最近幾個字的注音，加上正在打的音節
+- (NSString *)_smartPreview
+{
+    static const size_t kMaxSyllables = 6;
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    const auto &readings = _grid->readings();
+    for (size_t i = _grid->cursor(); i > 0 && parts.count < kMaxSyllables; --i) {
+        const std::string &r = readings[i - 1];
+        if (r.empty() || r[0] == '_') { // 標點
+            break;
+        }
+        [parts insertObject:@(r.c_str()) atIndex:0];
+    }
+    if (!_bpmfReadingBuffer->isEmpty()) {
+        [parts addObject:@(_bpmfReadingBuffer->composedString().c_str())];
+    }
+    return [parts componentsJoinedByString:@" "];
+}
+
 - (void)_smartShowEnglishWithStateCallback:(void (^)(InputState *))stateCallback
 {
     InputStateInputting *inputting = [[InputStateInputting alloc] initWithComposingBuffer:[_smartEnglish copy] cursorIndex:_smartEnglish.length];
+    inputting.preview = [_smartEnglish copy];
+    inputting.previewBadge = NSLocalizedString(@"English", @"");
     stateCallback(inputting);
 }
 
@@ -2731,11 +2752,19 @@ InputMode InputModePlainBopomofo = @"org.smartzhuyin.inputmethod.SmartZhuyin.Pla
 
     NSString *head = @(headStr.c_str());
     NSString *reading = @(_bpmfReadingBuffer->composedString().c_str());
+    // SmartZhuyin：還沒打完的音節，文字裡先顯示按下的字母，注音顯示在下方的預覽欄
+    BOOL smartPreview = Preferences.smartChineseEnglishEnabled && [_inputMode isEqualToString:InputModeBopomofo];
+    if (smartPreview && !_bpmfReadingBuffer->isEmpty() && !_bpmfReadingBuffer->hasToneMarker() && !_smartRun.empty()) {
+        reading = @(_smartRun.c_str());
+    }
     NSString *tail = @(tailStr.c_str());
     NSString *composedText = [head stringByAppendingString:[reading stringByAppendingString:tail]];
     NSInteger cursorIndex = head.length + reading.length;
     InputStateInputting *newState = [[InputStateInputting alloc] initWithComposingBuffer:composedText cursorIndex:cursorIndex];
     newState.tooltip = tooltip;
+    if (smartPreview) {
+        newState.preview = [self _smartPreview];
+    }
     return newState;
 }
 

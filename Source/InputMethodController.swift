@@ -60,6 +60,7 @@ class McBopomofoInputMethodController: IMKInputController {
     private var smartShiftTapPending = false
 
     private static let tooltipController = TooltipController()
+    private static let previewBar = PreviewBarController()
 
     // MARK: -
 
@@ -599,6 +600,8 @@ extension McBopomofoInputMethodController {
             show(
                 tooltip: state.tooltip, composingBuffer: state.composingBuffer,
                 cursorIndex: state.cursorIndex, client: client)
+        } else if !state.preview.isEmpty {
+            showPreview(state, client: client)
         }
     }
 
@@ -1042,6 +1045,19 @@ extension McBopomofoInputMethodController {
         return frame == .zero ? nil : frame
     }
 
+    private func showPreview(_ state: InputState.Inputting, client: IMKTextInput) {
+        // 對齊這段文字的開頭，打字時欄位才不會跟著游標跑
+        var rect = NSRect.zero
+        var index = 0
+        while rect == .zero && index <= state.composingBuffer.utf16.count {
+            client.attributes(forCharacterIndex: index, lineHeightRectangle: &rect)
+            index += 1
+        }
+        guard rect != .zero else { return }
+        McBopomofoInputMethodController.previewBar.show(
+            text: state.preview, badge: state.previewBadge, below: rect)
+    }
+
     private func show(tooltip: String, composingBuffer: String, cursorIndex: UInt, client: Any!) {
         var lineHeightRect = NSMakeRect(0.0, 0.0, 16.0, 16.0)
         var cursor: Int = Int(cursorIndex)
@@ -1070,6 +1086,7 @@ extension McBopomofoInputMethodController {
 
     private func hideTooltip() {
         McBopomofoInputMethodController.tooltipController.hide()
+        McBopomofoInputMethodController.previewBar.hide()
     }
 
     private func checkUserFileIssues() {

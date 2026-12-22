@@ -57,6 +57,45 @@ class SmartZhuyinTests: XCTestCase {
         (state as? InputState.NotEmpty)?.composingBuffer ?? ""
     }
 
+    func preview(_ state: InputState) -> (String, String) {
+        guard let s = state as? InputState.Inputting else { return ("", "") }
+        return (s.preview, s.previewBadge)
+    }
+
+    // MARK: 預覽欄
+
+    func testPreviewShowsZhuyinWhileTextShowsKeys() {
+        var state: InputState = InputState.Empty()
+        type("su", state: &state)
+        XCTAssertEqual(composing(state), "su")
+        XCTAssertEqual(preview(state).0, "ㄋㄧ")
+        type("3", state: &state)
+        XCTAssertEqual(composing(state), "你")
+        XCTAssertEqual(preview(state).0, "ㄋㄧˇ")
+        type("cl", state: &state)
+        XCTAssertEqual(composing(state), "你cl")
+        XCTAssertEqual(preview(state).0, "ㄋㄧˇ ㄏㄠ")
+        type("⌫", state: &state)
+        XCTAssertEqual(composing(state), "你c")
+        type("l3", state: &state)
+        XCTAssertEqual(composing(state), "你好")
+    }
+
+    func testPreviewMarksEnglish() {
+        var state: InputState = InputState.Empty()
+        type("hel", state: &state)
+        XCTAssertEqual(preview(state).0, "hel")
+        XCTAssertFalse(preview(state).1.isEmpty)
+    }
+
+    func testSmartOffKeepsZhuyinInline() {
+        Preferences.smartChineseEnglishEnabled = false
+        var state: InputState = InputState.Empty()
+        type("su", state: &state)
+        XCTAssertEqual(composing(state), "ㄋㄧ")
+        XCTAssertEqual(preview(state).0, "")
+    }
+
     func testEnglishWordIsDetected() {
         var state: InputState = InputState.Empty()
         let out = type("hello ", state: &state)
@@ -105,7 +144,9 @@ class SmartZhuyinTests: XCTestCase {
         type("he", state: &state)  // ㄘ + ㄍ → 英文 "he"
         XCTAssertEqual(composing(state), "he")
         type("⌫", state: &state)  // 剩 h → 回到注音 ㄘ
-        XCTAssertEqual(composing(state), "ㄘ")
+        XCTAssertEqual(composing(state), "h")
+        XCTAssertEqual(preview(state).0, "ㄘ")
+        XCTAssertEqual(preview(state).1, "")
         type("8 ", state: &state)  // ㄘㄚ → 擦
         XCTAssertFalse(composing(state).isEmpty)
         XCTAssertFalse(composing(state).contains("h"))
@@ -114,7 +155,8 @@ class SmartZhuyinTests: XCTestCase {
     func testShiftTapTurnsPendingZhuyinIntoEnglish() {
         var state: InputState = InputState.Empty()
         type("up", state: &state)  // ㄧㄣ
-        XCTAssertEqual(composing(state), "ㄧㄣ")
+        XCTAssertEqual(composing(state), "up")
+        XCTAssertEqual(preview(state).0, "ㄧㄣ")
         XCTAssertTrue(handler.smartToggle(stateCallback: { state = $0 }))
         XCTAssertEqual(composing(state), "up")
     }

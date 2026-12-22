@@ -323,6 +323,10 @@ class InputState: NSObject {
     /// Represents that the user is inputting text.
     @objc(InputStateInputting)
     class Inputting: NotEmpty {
+        /// 智慧注音：文字下方預覽欄的內容（目前這串按鍵拼成的注音），空字串代表不顯示
+        @objc var preview: String = ""
+        /// 智慧注音：預覽欄右側的小標示，例如「英文」
+        @objc var previewBadge: String = ""
         @objc var tooltip: String = ""
 
         @objc override init(composingBuffer: String, cursorIndex: UInt) {

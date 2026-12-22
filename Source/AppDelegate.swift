@@ -186,6 +186,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NonModalAlertWindowControlle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         LanguageModelManager.setupDataModelValueConverter()
+        // 智慧注音：輸入法正在使用時被重新啟動（例如更新後），系統不會再通知一次目前的模式，所以一啟動就先載入詞庫
+        LanguageModelManager.loadDataModel(.bopomofo)
         updateUserPhrases()
 
         if UserDefaults.standard.object(forKey: kCheckUpdateAutomatically) == nil {
