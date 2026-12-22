@@ -1,0 +1,94 @@
+#!/bin/sh
+# 編譯「智慧注音」App，並放到 /Applications
+# 用法：Fixer/build_fixer_app.sh            （編譯、放到 /Applications、打開）
+#       Fixer/build_fixer_app.sh --no-copy  （只編譯，產物在 ~/Library/Caches/SmartZhuyin/fixer/）
+set -e
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+CACHE="$HOME/Library/Caches/SmartZhuyin"
+WORK="$CACHE/fixer"
+DATA="$CACHE/build/Build/Products/Release/McBopomofo.app/Contents/Resources/data.txt"
+mkdir -p "$WORK/obj"
+
+if [ ! -f "$DATA" ]; then
+  echo "▶ 詞庫還沒產生，先編譯輸入法專案（只為了取得詞庫）…"
+  xcodebuild -project McBopomofo.xcodeproj -scheme McBopomofo -configuration Release \
+    -derivedDataPath "$CACHE/build" CODE_SIGN_IDENTITY="-" build > "$CACHE/build.log" 2>&1 \
+    || { echo "編譯失敗，詳見 $CACHE/build.log"; exit 1; }
+fi
+
+echo "▶ 編譯轉換引擎"
+TARGET="$(uname -m)-apple-macos13.0"
+E=Source/Engine
+PIDS=""
+OBJS=""
+# 標頭檔有改才全部重編，否則只編有改的檔案
+if [ -f "$WORK/obj/stamp" ] && [ -n "$(find Fixer Source/Smart $E Fixer/build_fixer_app.sh \( -name '*.h' -o -name '*.sh' \) -newer "$WORK/obj/stamp" | head -1)" ]; then
+  rm -f "$WORK"/obj/*.o
+fi
+for f in Fixer/zhuyin_api.cpp Fixer/ZhuyinFix.cpp Fixer/LooseDecoder.cpp \
+  $E/McBopomofoLM.cpp $E/AssociatedPhrasesV2.cpp $E/ByteBlockBackedDictionary.cpp $E/MemoryMappedFile.cpp \
+  $E/ParselessPhraseDB.cpp $E/ParselessLM.cpp $E/PhraseReplacementMap.cpp $E/UTF8Helper.cpp \
+  $E/UserOverrideModel.cpp $E/UserPhrasesLM.cpp $E/VariantAnnotator.cpp \
+  $E/gramambular2/reading_grid.cpp $E/Mandarin/Mandarin.cpp; do
+  o="$WORK/obj/$(basename "$f" .cpp).o"
+  OBJS="$OBJS $o"
+  [ "$o" -nt "$f" ] && continue
+  clang++ -std=c++20 -O2 -target "$TARGET" -I$E -I$E/gramambular2 -I$E/Mandarin -ISource/Smart -c "$f" -o "$o" &
+  PIDS="$PIDS $!"
+done
+for p in $PIDS; do wait "$p"; done
+touch "$WORK/obj/stamp"
+
+OUT="$WORK/智慧注音.app"
+echo "▶ 組裝 $OUT"
+rm -rf "$OUT"
+mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
+swiftc -O -parse-as-library -target "$TARGET" -import-objc-header Fixer/zhuyin_api.h \
+  Source/Smart/SmartSync.swift Fixer/FixerApp.swift Fixer/SettingsView.swift Fixer/TextFixer.swift Fixer/HotKey.swift \
+  $OBJS -lc++ -o "$OUT/Contents/MacOS/SmartZhuyin"
+cp "$DATA" "$OUT/Contents/Resources/data.txt"
+cp LICENSE.txt "$OUT/Contents/Resources/LICENSE.txt"
+
+ICONSET="$WORK/AppIcon.iconset"
+rm -rf "$ICONSET"
+mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s Fixer/AppIcon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) Fixer/AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$OUT/Contents/Resources/AppIcon.icns"
+
+cat > "$OUT/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>org.smartzhuyin.app</string>
+  <key>CFBundleName</key><string>智慧注音</string>
+  <key>CFBundleDisplayName</key><string>智慧注音</string>
+  <key>CFBundleExecutable</key><string>SmartZhuyin</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
+  <key>CFBundleDevelopmentRegion</key><string>zh-Hant</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+
+# 有開發者憑證就用它簽，重新編譯後「輔助使用」權限不會失效；沒有就用臨時簽署（每次要重新授權）
+IDENTITY="$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')"
+codesign --force --sign "${IDENTITY:--}" "$OUT"
+codesign --verify --strict "$OUT"
+[ -n "$IDENTITY" ] || echo "（沒有開發者憑證，使用臨時簽署：每次更新後要重新打開輔助使用權限）"
+echo "✔ 完成：$OUT"
+
+if [ "$1" != "--no-copy" ]; then
+  pkill -f "/Applications/智慧注音.app/Contents/MacOS/SmartZhuyin" 2>/dev/null || true
+  rm -rf "/Applications/智慧注音.app"
+  cp -R "$OUT" "/Applications/智慧注音.app"
+  open "/Applications/智慧注音.app"
+  echo "✔ 已放到 /Applications/智慧注音.app 並開啟"
+fi

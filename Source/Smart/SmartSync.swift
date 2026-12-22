@@ -16,7 +16,8 @@ import SQLite3
 public final class SmartSync: NSObject {
     // MARK: 路徑與設定
 
-    static let imeBundleID = "org.smartzhuyin.inputmethod.SmartZhuyin"
+    /// 設定存放的網域；「智慧注音」App 啟動時會改成自己的 bundle id
+    static var imeBundleID = "org.smartzhuyin.inputmethod.SmartZhuyin"
     static let autoSyncKey = "SmartAutoSyncEnabled"
     static let lastSyncDateKey = "SmartLastSyncDate"
     static let lastSyncWordsKey = "SmartLastSyncWords"
