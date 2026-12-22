@@ -35,8 +35,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: 選單列
 
     private func buildStatusItem() {
+        // 新項目預設排在最左邊，選單列滿的時候會被擠到瀏海後面、完全看不到。
+        // 第一次先排在右側；之後使用者用 ⌘ 拖曳的位置由系統記在同一個鍵。
+        let name = "SmartZhuyin", key = "NSStatusItem Preferred Position \(name)"
+        if UserDefaults.standard.object(forKey: key) == nil { UserDefaults.standard.set(250, forKey: key) }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        setStatus("ㄓ")
+        statusItem.autosaveName = name
+        showIcon()
         let m = NSMenu()
         m.delegate = self
         m.addItem(fixItem)
@@ -50,14 +55,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuWillOpen(_ menu: NSMenu) { fixItem.title = "修正目前輸入框（\(model.hotKey.display)）" }
 
+    /// App 圖示的單色版：實心鍵帽、鏤空的「ㄓ」，顏色由系統依選單列深淺決定
+    private static let menuBarIcon: NSImage = {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: NSRect(x: 1, y: 1, width: 16, height: 16), xRadius: 4, yRadius: 4).fill()
+            let font = NSFont(name: "PingFangTC-Semibold", size: 12) ?? .boldSystemFont(ofSize: 12)
+            let glyph = NSAttributedString(string: "ㄓ", attributes: [.font: font])
+            let line = CTLineCreateWithAttributedString(glyph)
+            let box = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            let ctx = NSGraphicsContext.current!.cgContext
+            ctx.setBlendMode(.destinationOut)
+            ctx.textPosition = CGPoint(x: 9 - box.midX, y: 9 - box.midY)
+            CTLineDraw(line, ctx)
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }()
+
+    private func showIcon() {
+        statusItem.button?.title = ""
+        statusItem.button?.image = Self.menuBarIcon
+        statusItem.button?.setAccessibilityLabel("智慧注音")
+    }
+
     private func setStatus(_ text: String) {
+        statusItem.button?.image = nil
         statusItem.button?.title = text
         statusItem.button?.setAccessibilityLabel("智慧注音")
     }
 
     private func flash(_ text: String) {
         setStatus(text)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.setStatus("ㄓ") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.showIcon() }
     }
 
     /// 沒有主選單的話，自己的設定視窗裡 ⌘A ⌘C ⌘V ⌘Z 不會動

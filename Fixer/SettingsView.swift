@@ -110,6 +110,31 @@ struct SettingsView: View {
     @State private var result = ""
 
     var body: some View {
+        VStack(spacing: 0) {
+            header
+            form
+        }
+        .frame(width: 480, height: 680)
+        .onAppear { convertSample() }
+        .onChange(of: sample) { _ in convertSample() }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            model.refresh()
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 4) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 88, height: 88)
+                .accessibilityHidden(true)
+            Text("智慧注音").font(.title2.bold())
+            Text("打成亂碼？按一下就變回中文").font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(.top, 16)
+    }
+
+    private var form: some View {
         Form {
             if !model.trusted {
                 Section {
@@ -171,12 +196,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 560)
-        .onAppear { convertSample() }
-        .onChange(of: sample) { _ in convertSample() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            model.refresh()
-        }
     }
 
     private func convertSample() {

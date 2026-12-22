@@ -4,7 +4,7 @@
 #       Fixer/build_fixer_app.sh --no-copy  （只編譯，產物在 ~/Library/Caches/SmartZhuyin/fixer/）
 #       Fixer/build_fixer_app.sh --release  （給大眾下載的 zip：Apple 晶片＋Intel，臨時簽署、不含個人憑證）
 set -e
-VERSION=2.0
+VERSION=2.0.1
 ARCHS="$(uname -m)"
 [ "$1" = "--release" ] && ARCHS="arm64 x86_64"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

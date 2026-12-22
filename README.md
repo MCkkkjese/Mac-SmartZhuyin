@@ -35,7 +35,7 @@ macOS 13 以上　·　Apple 晶片與 Intel　·　免費開源
 <details>
 <summary>選單列的符號代表什麼？</summary>
 
-智慧注音平常在選單列顯示「ㄓ」，按下快捷鍵後會閃一下結果：
+智慧注音平常在選單列顯示「ㄓ」圖示，按住 ⌘ 可以拖到你喜歡的位置。按下快捷鍵後會閃一下結果：
 
 - **✓** 轉好了
 - **–** 沒有找到需要轉的注音
@@ -83,7 +83,7 @@ Mac 內建注音已經記得你常打的人名和用語，智慧注音會直接�
 
 ## 安裝
 
-1. 到[下載頁](https://github.com/MCkkkjese/Mac-SmartZhuyin/releases/latest)下載 `SmartZhuyin-2.0.zip`，解壓縮後把「智慧注音」拖進「應用程式」。
+1. 到[下載頁](https://github.com/MCkkkjese/Mac-SmartZhuyin/releases/latest)下載 `SmartZhuyin-2.0.1.zip`，解壓縮後把「智慧注音」拖進「應用程式」。
 2. 打開它。這個版本沒有經過 Apple 公證，macOS 第一次會擋下來：到「系統設定 → 隱私權與安全性」往下捲，按「強制打開」。
 3. 到「系統設定 → 隱私權與安全性 → 輔助使用」打開「智慧注音」。它需要這個權限才能替你複製和貼上文字。
 
