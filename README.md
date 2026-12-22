@@ -28,7 +28,7 @@
 需要 macOS 13 以上與 Xcode。
 
 ```bash
-git clone https://github.com/MCkkkjese/Mac-.git SmartZhuyin
+git clone https://github.com/MCkkkjese/Mac-SmartZhuyin.git SmartZhuyin
 ```
 
 ```bash
