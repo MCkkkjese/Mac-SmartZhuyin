@@ -2,13 +2,17 @@
 # 編譯「智慧注音」App，並放到 /Applications
 # 用法：Fixer/build_fixer_app.sh            （編譯、放到 /Applications、打開）
 #       Fixer/build_fixer_app.sh --no-copy  （只編譯，產物在 ~/Library/Caches/SmartZhuyin/fixer/）
+#       Fixer/build_fixer_app.sh --release  （給大眾下載的 zip：Apple 晶片＋Intel，臨時簽署、不含個人憑證）
 set -e
+VERSION=2.0
+ARCHS="$(uname -m)"
+[ "$1" = "--release" ] && ARCHS="arm64 x86_64"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 CACHE="$HOME/Library/Caches/SmartZhuyin"
 WORK="$CACHE/fixer"
+[ "$1" = "--release" ] && WORK="$CACHE/release"
 DATA="$CACHE/build/Build/Products/Release/McBopomofo.app/Contents/Resources/data.txt"
-mkdir -p "$WORK/obj"
 
 if [ ! -f "$DATA" ]; then
   echo "▶ 詞庫還沒產生，先編譯輸入法專案（只為了取得詞庫）…"
@@ -17,36 +21,41 @@ if [ ! -f "$DATA" ]; then
     || { echo "編譯失敗，詳見 $CACHE/build.log"; exit 1; }
 fi
 
-echo "▶ 編譯轉換引擎"
-TARGET="$(uname -m)-apple-macos13.0"
-E=Source/Engine
-PIDS=""
-OBJS=""
-# 標頭檔有改才全部重編，否則只編有改的檔案
-if [ -f "$WORK/obj/stamp" ] && [ -n "$(find Fixer Source/Smart $E Fixer/build_fixer_app.sh \( -name '*.h' -o -name '*.sh' \) -newer "$WORK/obj/stamp" | head -1)" ]; then
-  rm -f "$WORK"/obj/*.o
-fi
-for f in Fixer/zhuyin_api.cpp Fixer/ZhuyinFix.cpp Fixer/LooseDecoder.cpp \
-  $E/McBopomofoLM.cpp $E/AssociatedPhrasesV2.cpp $E/ByteBlockBackedDictionary.cpp $E/MemoryMappedFile.cpp \
-  $E/ParselessPhraseDB.cpp $E/ParselessLM.cpp $E/PhraseReplacementMap.cpp $E/UTF8Helper.cpp \
-  $E/UserOverrideModel.cpp $E/UserPhrasesLM.cpp $E/VariantAnnotator.cpp \
-  $E/gramambular2/reading_grid.cpp $E/Mandarin/Mandarin.cpp; do
-  o="$WORK/obj/$(basename "$f" .cpp).o"
-  OBJS="$OBJS $o"
-  [ "$o" -nt "$f" ] && continue
-  clang++ -std=c++20 -O2 -target "$TARGET" -I$E -I$E/gramambular2 -I$E/Mandarin -ISource/Smart -c "$f" -o "$o" &
-  PIDS="$PIDS $!"
-done
-for p in $PIDS; do wait "$p"; done
-touch "$WORK/obj/stamp"
-
 OUT="$WORK/智慧注音.app"
-echo "▶ 組裝 $OUT"
+E=Source/Engine
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
-swiftc -O -parse-as-library -target "$TARGET" -import-objc-header Fixer/zhuyin_api.h \
-  Source/Smart/SmartSync.swift Fixer/FixerApp.swift Fixer/SettingsView.swift Fixer/TextFixer.swift Fixer/HotKey.swift \
-  $OBJS -lc++ -o "$OUT/Contents/MacOS/SmartZhuyin"
+BINS=""
+for ARCH in $ARCHS; do
+  echo "▶ 編譯 $ARCH"
+  TARGET="$ARCH-apple-macos13.0"
+  OBJ="$WORK/obj-$ARCH"
+  mkdir -p "$OBJ"
+  # 標頭檔有改才全部重編，否則只編有改的檔案
+  if [ -f "$OBJ/stamp" ] && [ -n "$(find Fixer Source/Smart $E \( -name '*.h' -o -name '*.sh' \) -newer "$OBJ/stamp" | head -1)" ]; then
+    rm -f "$OBJ"/*.o
+  fi
+  PIDS=""
+  OBJS=""
+  for f in Fixer/zhuyin_api.cpp Fixer/ZhuyinFix.cpp Fixer/LooseDecoder.cpp \
+    $E/McBopomofoLM.cpp $E/AssociatedPhrasesV2.cpp $E/ByteBlockBackedDictionary.cpp $E/MemoryMappedFile.cpp \
+    $E/ParselessPhraseDB.cpp $E/ParselessLM.cpp $E/PhraseReplacementMap.cpp $E/UTF8Helper.cpp \
+    $E/UserOverrideModel.cpp $E/UserPhrasesLM.cpp $E/VariantAnnotator.cpp \
+    $E/gramambular2/reading_grid.cpp $E/Mandarin/Mandarin.cpp; do
+    o="$OBJ/$(basename "$f" .cpp).o"
+    OBJS="$OBJS $o"
+    [ "$o" -nt "$f" ] && continue
+    clang++ -std=c++20 -O2 -target "$TARGET" -I$E -I$E/gramambular2 -I$E/Mandarin -ISource/Smart -c "$f" -o "$o" &
+    PIDS="$PIDS $!"
+  done
+  for p in $PIDS; do wait "$p"; done
+  touch "$OBJ/stamp"
+  swiftc -O -parse-as-library -target "$TARGET" -import-objc-header Fixer/zhuyin_api.h \
+    Source/Smart/SmartSync.swift Fixer/FixerApp.swift Fixer/SettingsView.swift Fixer/TextFixer.swift Fixer/HotKey.swift \
+    $OBJS -lc++ -o "$OBJ/SmartZhuyin"
+  BINS="$BINS $OBJ/SmartZhuyin"
+done
+lipo -create $BINS -output "$OUT/Contents/MacOS/SmartZhuyin"
 cp "$DATA" "$OUT/Contents/Resources/data.txt"
 cp LICENSE.txt "$OUT/Contents/Resources/LICENSE.txt"
 
@@ -69,7 +78,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>SmartZhuyin</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
   <key>CFBundleDevelopmentRegion</key><string>zh-Hant</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
@@ -80,12 +89,18 @@ PLIST
 
 # 有開發者憑證就用它簽，重新編譯後「輔助使用」權限不會失效；沒有就用臨時簽署（每次要重新授權）
 IDENTITY="$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')"
+[ "$1" = "--release" ] && IDENTITY=""
 codesign --force --sign "${IDENTITY:--}" "$OUT"
 codesign --verify --strict "$OUT"
-[ -n "$IDENTITY" ] || echo "（沒有開發者憑證，使用臨時簽署：每次更新後要重新打開輔助使用權限）"
+[ -n "$IDENTITY" ] || [ "$1" = "--release" ] || echo "（沒有開發者憑證，使用臨時簽署：每次更新後要重新打開輔助使用權限）"
 echo "✔ 完成：$OUT"
 
-if [ "$1" != "--no-copy" ]; then
+if [ "$1" = "--release" ]; then
+  # 檔名用英文，GitHub 會把中文檔名改掉
+  rm -f "$WORK/SmartZhuyin-$VERSION.zip"
+  ditto -c -k --norsrc --keepParent "$OUT" "$WORK/SmartZhuyin-$VERSION.zip"
+  echo "✔ $WORK/SmartZhuyin-$VERSION.zip"
+elif [ "$1" != "--no-copy" ]; then
   pkill -f "/Applications/智慧注音.app/Contents/MacOS/SmartZhuyin" 2>/dev/null || true
   rm -rf "/Applications/智慧注音.app"
   cp -R "$OUT" "/Applications/智慧注音.app"
