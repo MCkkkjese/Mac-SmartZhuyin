@@ -31,7 +31,7 @@
 				<key>TISIntendedLanguage</key>
 				<string>zh-Hant</string>
 				<key>tsInputModeAlternateMenuIconFileKey</key>
-				<string>Bopomofo.tiff</string>
+				<string>SmartZhuyinMenu.tiff</string>
 				<key>tsInputModeCharacterRepertoireKey</key>
 				<array>
 					<string>Hant</string>
@@ -44,9 +44,9 @@
 				<key>tsInputModeKeyEquivalentModifiersKey</key>
 				<integer>4608</integer>
 				<key>tsInputModeMenuIconFileKey</key>
-				<string>Bopomofo.tiff</string>
+				<string>SmartZhuyinMenu.tiff</string>
 				<key>tsInputModePaletteIconFileKey</key>
-				<string>Bopomofo.tiff</string>
+				<string>SmartZhuyinMenu.tiff</string>
 				<key>tsInputModePrimaryInScriptKey</key>
 				<true/>
 				<key>tsInputModeScriptKey</key>
@@ -335,6 +335,6 @@
 		<string>Hans</string>
 	</array>
 	<key>tsInputMethodIconFileKey</key>
-	<string>Bopomofo.tiff</string>
+	<string>SmartZhuyinMenu.tiff</string>
 </dict>
 </plist>

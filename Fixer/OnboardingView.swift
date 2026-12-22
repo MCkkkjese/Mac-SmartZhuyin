@@ -5,19 +5,26 @@ import SwiftUI
 struct UsageModeCard: View {
     let mode: UsageMode
     let selected: Bool
+    /// 歡迎頁放示範影片，設定裡空間小，只放簡圖
+    var showsClip = false
     let action: () -> Void
 
     private var title: String { mode == .ime ? "智慧輸入法" : "一鍵修正" }
     private var summary: String {
         mode == .ime
-            ? "安裝智慧注音輸入法。直接打字就好，注音會變中文，英文會留著，不用切換。"
-            : "不換輸入法，繼續用原本的。忘了切換、打成亂碼時，按快捷鍵變回中文。"
+            ? "直接打字就好，注音會變中文，英文會留著，不用切換。會安裝智慧注音輸入法。"
+            : "用原本的輸入法打成亂碼時，按 \(HotKey.load().display) 變回中文。需要多開一個權限。"
     }
 
     var body: some View {
         Button(action: action) {
+            VStack(spacing: 12) {
+            if showsClip {
+                ModeClip(mode: mode).aspectRatio(2.5, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 8)).allowsHitTesting(false)
+            }
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                Image(systemName: selected ? "checkmark.square.fill" : "square")
                     .font(.title2)
                     .foregroundStyle(selected ? Color.accentColor : .secondary)
                 VStack(alignment: .leading, spacing: 6) {
@@ -32,9 +39,11 @@ struct UsageModeCard: View {
                     }
                     Text(summary).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    example.padding(.top, 2)
+                    if !showsClip { example.padding(.top, 2) }
                 }
                 Spacer(minLength: 0)
+            }
+            if showsClip { Spacer(minLength: 0) }
             }
             .padding(14)
             .contentShape(Rectangle())
@@ -78,7 +87,7 @@ struct OnboardingView: View {
     @ObservedObject var model: AppModel
     let finish: () -> Void
     @State private var step = Step.welcome
-    @State private var choice: UsageMode?
+    @State private var choice: Set<UsageMode> = [.ime]
     @State private var sample = ""
 
     var body: some View {
@@ -89,7 +98,7 @@ struct OnboardingView: View {
             HStack { buttons }
         }
         .padding(32)
-        .frame(width: 540, height: 600)
+        .frame(width: 760, height: 640)
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in model.refresh() }
     }
 
@@ -105,6 +114,13 @@ struct OnboardingView: View {
         }
     }
 
+    private func tip(_ question: String, _ answer: String) -> some View {
+        HStack(spacing: 6) {
+            Text(question).bold()
+            Text(answer).foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder private var content: some View {
         switch step {
         case .welcome:
@@ -113,30 +129,48 @@ struct OnboardingView: View {
                 heading("歡迎使用智慧注音", "直接打字就好。\n注音會變中文，英文會留著，不用切換輸入法。")
             }
         case .permission:
-            VStack(spacing: 20) {
-                Image(systemName: model.trusted ? "checkmark.shield.fill" : "lock.shield")
-                    .font(.system(size: 64)).foregroundStyle(model.trusted ? .green : .accentColor)
-                heading("先打開一個權限",
-                        "智慧注音要有「輔助使用」權限，才能用快捷鍵把打成亂碼的文字修正成中文。")
-                if model.trusted {
-                    Label("權限已經打開", systemImage: "checkmark").foregroundStyle(.green)
-                } else {
+            if model.trusted {
+                VStack(spacing: 20) {
+                    Image(systemName: "checkmark.shield.fill").font(.system(size: 64)).foregroundStyle(.green)
+                    heading("權限已經打開", "一鍵修正可以用了。想關掉的話，隨時可以到系統設定移除。")
+                }
+            } else {
+                VStack(spacing: 16) {
+                    heading("「一鍵修正」需要一個權限",
+                            "只想用智慧輸入法的話不需要，直接略過就好。")
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("一鍵修正要幫你把亂碼換成中文，得能讀取和貼回別的 App 裡的文字，所以 macOS 要你先同意「\(PermissionGuide.name)」。")
+                            .fixedSize(horizontal: false, vertical: true)
+                        PermissionFacts()
+                        PermissionWarningNote()
+                        PermissionSteps()
+                    }
                     Button("打開系統設定") { model.openAccessibility() }.controlSize(.large)
-                    Text("在清單裡找到「智慧注音」，把開關打開，再回到這裡。")
-                        .font(.callout).foregroundStyle(.secondary)
                 }
             }
         case .mode:
             VStack(spacing: 14) {
-                heading("你想怎麼用？", "之後隨時可以在設定裡更換。").padding(.bottom, 6)
-                ForEach([UsageMode.ime, .fix], id: \.self) { m in
-                    UsageModeCard(mode: m, selected: choice == m) { choice = m }
+                heading("你想怎麼用？", "可以只選一種，也可以兩種都選。").padding(.bottom, 6)
+                HStack(spacing: 14) {
+                    ForEach(UsageMode.allCases, id: \.self) { m in
+                        UsageModeCard(mode: m, selected: choice.contains(m), showsClip: true) {
+                            choice.formSymmetricDifference([m])
+                        }
+                    }
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    tip("不知道選哪個？", "選「智慧輸入法」就好，平常打字用這個就夠了。")
+                    tip("不想換掉現在的輸入法？", "只選「一鍵修正」。")
+                    tip("偶爾還是會用到別的輸入法？", "兩種都選，打錯時還能補救。")
+                }
+                .padding(.top, 6)
+                Text("之後隨時可以在設定裡更換。").font(.callout).foregroundStyle(.secondary)
             }
         case .done:
             VStack(spacing: 18) {
                 icon
-                if model.mode == .ime {
+                if model.modes.contains(.ime) {
                     if model.imeEnabled {
                         heading("可以開始打字了", "在下面試試看，打 su3cl3 或任何英文。")
                     } else {
@@ -147,6 +181,12 @@ struct OnboardingView: View {
                     }
                 } else {
                     heading("可以開始用了", "在下面用英文模式打 su3cl3，再按 \(model.hotKey.display)。")
+                }
+                if model.modes.contains(.fix) && !model.trusted {
+                    HStack {
+                        Text("一鍵修正還沒有權限，按快捷鍵不會有反應。").foregroundStyle(.orange)
+                        Button("去打開") { step = .permission }
+                    }
                 }
                 TextField("在這裡試打", text: $sample).textFieldStyle(.roundedBorder).font(.title2).frame(width: 340)
                 Text("智慧注音會待在螢幕上方的選單列。").font(.callout).foregroundStyle(.secondary)
@@ -165,15 +205,15 @@ struct OnboardingView: View {
             if model.trusted {
                 Button("繼續") { step = .mode }.keyboardShortcut(.defaultAction)
             } else {
-                Button("稍後再說") { step = .mode }
+                Button("略過，我只用智慧輸入法") { step = .mode }
             }
         case .mode:
             Button("返回") { step = .permission }
             Spacer()
-            Button(choice == .ime ? "安裝並繼續" : "繼續") {
-                if let choice, model.setMode(choice) { step = .done }
+            Button(choice.contains(.ime) ? "安裝並繼續" : "繼續") {
+                if model.setModes(choice) { step = .done }
             }
-            .keyboardShortcut(.defaultAction).disabled(choice == nil)
+            .keyboardShortcut(.defaultAction).disabled(choice.isEmpty)
         case .done:
             Button("返回") { step = .mode }
             Spacer()

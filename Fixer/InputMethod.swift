@@ -1,17 +1,24 @@
-// 第二種用法「智慧輸入法」：輸入法包在 App 裡，選了才安裝，換回來就移除
+// 用法「智慧輸入法」：輸入法包在 App 裡，選了才安裝，取消就移除
 import AppKit
 import Carbon
 
-enum UsageMode: String {
-    /// 維持原本的輸入法，打錯時按快捷鍵修正
-    case fix
+/// 兩種用法可以只選一種，也可以都選
+enum UsageMode: String, CaseIterable {
     /// 安裝智慧輸入法，打字時自動判斷
     case ime
+    /// 打成亂碼時，按快捷鍵修正
+    case fix
 
-    private static let key = "UsageMode"
-    static var saved: UsageMode? {
-        get { UserDefaults.standard.string(forKey: key).flatMap(UsageMode.init) }
-        set { UserDefaults.standard.set(newValue?.rawValue, forKey: key) }
+    private static let key = "UsageModes"
+    /// 空的代表還沒選過
+    static var saved: Set<UsageMode> {
+        get {
+            let d = UserDefaults.standard
+            // 早期版本只能選一種，記在 UsageMode
+            let names = d.stringArray(forKey: key) ?? d.string(forKey: "UsageMode").map { [$0] } ?? []
+            return Set(names.compactMap(UsageMode.init))
+        }
+        set { UserDefaults.standard.set(newValue.map(\.rawValue).sorted(), forKey: key) }
     }
 }
 

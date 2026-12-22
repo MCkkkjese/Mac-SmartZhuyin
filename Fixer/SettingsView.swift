@@ -11,7 +11,7 @@ final class AppModel: ObservableObject {
     @Published var autoSync = SmartSync.autoSyncEnabled
     @Published var syncing = false
     @Published var syncInfo = ""
-    @Published private(set) var mode = UsageMode.saved
+    @Published private(set) var modes = UsageMode.saved
     @Published private(set) var imeEnabled = InputMethod.isEnabled
 
     let fixer = TextFixer()
@@ -21,7 +21,11 @@ final class AppModel: ObservableObject {
     /// 剛安裝、正在等使用者在系統設定按「允許」；一允許就切換過去
     private var selectWhenEnabled = false
 
-    func registerHotKey() { hotKeyFailed = !hotKeys.register(hotKey) }
+    /// 沒有選「一鍵修正」就不佔用快捷鍵
+    func registerHotKey() {
+        hotKeys.unregister()
+        hotKeyFailed = modes.contains(.fix) && !hotKeys.register(hotKey)
+    }
 
     func startRecording() {
         guard monitor == nil else { return }
@@ -59,24 +63,34 @@ final class AppModel: ObservableObject {
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    /// 切換用法：智慧輸入法會安裝到系統，換回一鍵修正就移除。失敗時維持原狀並回傳 false
-    @discardableResult func setMode(_ new: UsageMode) -> Bool {
+    /// 更換用法：智慧輸入法會安裝到系統，取消就移除；一鍵修正只決定快捷鍵有沒有作用。
+    /// 失敗時維持原狀並回傳 false
+    @discardableResult func setModes(_ new: Set<UsageMode>) -> Bool {
+        guard !new.isEmpty else { return false }
         do {
-            switch new {
-            case .ime:
-                try InputMethod.install()
+            if new.contains(.ime) {
+                if !modes.contains(.ime) || !InputMethod.isInstalled { try InputMethod.install() }
                 selectWhenEnabled = !InputMethod.isEnabled
-                InputMethod.isEnabled ? InputMethod.select() : InputMethod.requestEnable()
-            case .fix: try InputMethod.uninstall()
+                if !InputMethod.isEnabled { InputMethod.requestEnable() } else if !modes.contains(.ime) { InputMethod.select() }
+            } else {
+                selectWhenEnabled = false
+                try InputMethod.uninstall()
             }
         } catch {
             NSAlert(error: error).runModal()
             return false
         }
         UsageMode.saved = new
-        mode = new
+        modes = new
+        registerHotKey()
         refresh()
         return true
+    }
+
+    /// 設定裡勾選或取消一種用法；至少要留一種
+    func toggle(_ m: UsageMode) {
+        let new = modes.symmetricDifference([m])
+        if new.isEmpty { NSSound.beep() } else { setModes(new) }
     }
 
     func setAutoSync(_ on: Bool) {
@@ -190,26 +204,26 @@ struct SettingsView: View {
 
     private var form: some View {
         Form {
-            if !model.trusted {
+            if model.modes.contains(.fix) && !model.trusted {
                 Section {
                     HStack {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        VStack(alignment: .leading) {
-                            Text("還差一步：打開「輔助使用」權限").bold()
-                            Text("在清單裡打開「智慧注音」，才能替你讀取和貼回文字。").font(.callout).foregroundStyle(.secondary)
-                        }
+                        Text("一鍵修正還差一個權限：「\(PermissionGuide.name)」").bold()
                         Spacer()
-                        Button("打開設定") { model.openAccessibility() }
+                        Button("打開系統設定") { model.openAccessibility() }
                     }
+                    PermissionFacts()
+                    PermissionWarningNote()
+                    PermissionSteps()
                 }
             }
-            Section("使用方式") {
+            Section("使用方式（可以都選，至少留一種）") {
                 VStack(spacing: 10) {
-                    ForEach([UsageMode.ime, .fix], id: \.self) { m in
-                        UsageModeCard(mode: m, selected: model.mode == m) { if model.mode != m { model.setMode(m) } }
+                    ForEach(UsageMode.allCases, id: \.self) { m in
+                        UsageModeCard(mode: m, selected: model.modes.contains(m)) { model.toggle(m) }
                     }
                 }
-                if model.mode == .ime && !model.imeEnabled {
+                if model.modes.contains(.ime) && !model.imeEnabled {
                     HStack {
                         Text("系統還沒啟用智慧注音輸入法。").foregroundStyle(.orange)
                         Spacer()
@@ -218,26 +232,30 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LabeledContent("修正快捷鍵") {
-                    HStack {
-                        Button(model.recording ? "請按新的組合鍵…" : model.hotKey.display) {
-                            model.recording ? model.stopRecording() : model.startRecording()
-                        }
-                        if model.hotKey != .standard && !model.recording {
-                            Button("還原") {
-                                model.hotKey = .standard
-                                model.hotKey.save()
-                                model.registerHotKey()
+                if model.modes.contains(.fix) {
+                    LabeledContent("修正快捷鍵") {
+                        HStack {
+                            Button(model.recording ? "請按新的組合鍵…" : model.hotKey.display) {
+                                model.recording ? model.stopRecording() : model.startRecording()
+                            }
+                            if model.hotKey != .standard && !model.recording {
+                                Button("還原") {
+                                    model.hotKey = .standard
+                                    model.hotKey.save()
+                                    model.registerHotKey()
+                                }
                             }
                         }
                     }
-                }
-                if model.hotKeyFailed {
-                    Text("這組快捷鍵被其他 App 佔用了，請換一組。").foregroundStyle(.red)
+                    if model.hotKeyFailed {
+                        Text("這組快捷鍵被其他 App 佔用了，請換一組。").foregroundStyle(.red)
+                    }
                 }
                 Toggle("登入時自動開啟", isOn: Binding(get: { model.launchAtLogin }, set: model.setLaunchAtLogin))
             } footer: {
-                Text("兩種用法都能按快捷鍵。有框選文字就只轉那一段；沒框選就轉整個輸入框。轉錯了按 ⌘Z 還原。")
+                if model.modes.contains(.fix) {
+                    Text("有框選文字就只轉那一段；沒框選就轉整個輸入框。轉錯了按 ⌘Z 還原。")
+                }
             }
             Section("試試看") {
                 TextField("按鍵", text: $sample)

@@ -134,8 +134,8 @@
 │   ├── UserPhrasesLM.h
 │   └── UserPhrasesLMTest.cpp
 ├── Images
-│   ├── Bopomofo.tiff
-│   ├── Bopomofo@2x.tiff
+│   ├── SmartZhuyinMenu.tiff
+│   ├── SmartZhuyinMenu@2x.tiff
 │   ├── Images.xcassets
 │   │   ├── AlertIcon.imageset
 │   │   │   ├── 128X128.png

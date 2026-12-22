@@ -27,19 +27,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             UserDefaults.standard.set(true, forKey: "DidFirstRun")
             model.setLaunchAtLogin(true)
         }
-        switch model.mode {
-        case nil: showWelcome()  // 還沒選過用法
-        case .ime:
-            InputMethod.updateIfNeeded()
-            if model.hotKeyFailed { showSettings() }
-        case .fix:
-            if !model.trusted || model.hotKeyFailed { showSettings() }
-        }
+        if model.modes.isEmpty { return showWelcome() }  // 還沒選過用法
+        if model.modes.contains(.ime) { InputMethod.updateIfNeeded() }
+        if model.hotKeyFailed || (model.modes.contains(.fix) && !model.trusted) { showSettings() }
     }
 
     /// 從「應用程式」再點一次就打開設定
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        model.mode == nil ? showWelcome() : showSettings()
+        model.modes.isEmpty ? showWelcome() : showSettings()
         return false
     }
 
@@ -66,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        fixItem.isHidden = !model.modes.contains(.fix)
         fixItem.title = "修正目前輸入框（\(model.hotKey.display)）"
         if case .ready(let v) = model.updater.state {
             updateItem.title = "更新到 \(v) 並重新開啟"
@@ -180,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func showSettings() {
-        if model.mode == nil { return showWelcome() }
+        if model.modes.isEmpty { return showWelcome() }
         model.refresh()
         if window == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))

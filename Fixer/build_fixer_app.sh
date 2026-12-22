@@ -51,12 +51,12 @@ for ARCH in $ARCHS; do
   touch "$OBJ/stamp"
   swiftc -O -parse-as-library -target "$TARGET" -import-objc-header Fixer/zhuyin_api.h \
     Source/Smart/SmartSync.swift Fixer/FixerApp.swift Fixer/SettingsView.swift Fixer/TextFixer.swift Fixer/HotKey.swift \
-    Fixer/InputMethod.swift Fixer/Updater.swift Fixer/OnboardingView.swift \
+    Fixer/InputMethod.swift Fixer/Updater.swift Fixer/OnboardingView.swift Fixer/ModeClip.swift Fixer/PermissionGuide.swift \
     $OBJS -lc++ -o "$OBJ/SmartZhuyin"
   BINS="$BINS $OBJ/SmartZhuyin"
 done
 lipo -create $BINS -output "$OUT/Contents/MacOS/SmartZhuyin"
-cp LICENSE.txt THIRD-PARTY-NOTICES.txt "$OUT/Contents/Resources/"
+cp LICENSE.txt THIRD-PARTY-NOTICES.txt Fixer/clips/ime.mp4 Fixer/clips/fix.mp4 "$OUT/Contents/Resources/"
 
 # 智慧輸入法包在 App 裡，使用者選了才安裝；詞庫兩邊共用同一份
 HELPER="$OUT/Contents/Helpers/SmartZhuyin.app"

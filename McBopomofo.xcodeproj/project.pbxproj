@@ -7,8 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		6A0D4F0815FC0DA600ABF4B3 /* Bopomofo.tiff in Resources */ = {isa = PBXBuildFile; fileRef = 6A0D4EEF15FC0DA600ABF4B3 /* Bopomofo.tiff */; };
-		6A0D4F0915FC0DA600ABF4B3 /* Bopomofo@2x.tiff in Resources */ = {isa = PBXBuildFile; fileRef = 6A0D4EF015FC0DA600ABF4B3 /* Bopomofo@2x.tiff */; };
+		6A0D4F0815FC0DA600ABF4B3 /* SmartZhuyinMenu.tiff in Resources */ = {isa = PBXBuildFile; fileRef = 6A0D4EEF15FC0DA600ABF4B3 /* SmartZhuyinMenu.tiff */; };
+		6A0D4F0915FC0DA600ABF4B3 /* SmartZhuyinMenu@2x.tiff in Resources */ = {isa = PBXBuildFile; fileRef = 6A0D4EF015FC0DA600ABF4B3 /* SmartZhuyinMenu@2x.tiff */; };
 		6A0D4F4515FC0EB100ABF4B3 /* Mandarin.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6A0D4F2015FC0EB100ABF4B3 /* Mandarin.cpp */; };
 		6A187E2616004C5900466B2E /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 6A187E2816004C5900466B2E /* MainMenu.xib */; };
 		6A2E40F6253A69DA00D1AE1D /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6A2E40F5253A69DA00D1AE1D /* Images.xcassets */; };
@@ -131,8 +131,8 @@
 
 /* Begin PBXFileReference section */
 		6A0D4EA215FC0D2D00ABF4B3 /* McBopomofo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = McBopomofo.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		6A0D4EEF15FC0DA600ABF4B3 /* Bopomofo.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = Bopomofo.tiff; sourceTree = "<group>"; };
-		6A0D4EF015FC0DA600ABF4B3 /* Bopomofo@2x.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = "Bopomofo@2x.tiff"; sourceTree = "<group>"; };
+		6A0D4EEF15FC0DA600ABF4B3 /* SmartZhuyinMenu.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = SmartZhuyinMenu.tiff; sourceTree = "<group>"; };
+		6A0D4EF015FC0DA600ABF4B3 /* SmartZhuyinMenu@2x.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = "SmartZhuyinMenu@2x.tiff"; sourceTree = "<group>"; };
 		6A0D4EF515FC0DA600ABF4B3 /* McBopomofo-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "McBopomofo-Info.plist"; sourceTree = "<group>"; };
 		6A0D4EF615FC0DA600ABF4B3 /* McBopomofo-Prefix.pch */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "McBopomofo-Prefix.pch"; sourceTree = "<group>"; };
 		6A0D4F2015FC0EB100ABF4B3 /* Mandarin.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Mandarin.cpp; sourceTree = "<group>"; };
@@ -364,8 +364,8 @@
 			isa = PBXGroup;
 			children = (
 				6A2E40F5253A69DA00D1AE1D /* Images.xcassets */,
-				6A0D4EEF15FC0DA600ABF4B3 /* Bopomofo.tiff */,
-				6A0D4EF015FC0DA600ABF4B3 /* Bopomofo@2x.tiff */,
+				6A0D4EEF15FC0DA600ABF4B3 /* SmartZhuyinMenu.tiff */,
+				6A0D4EF015FC0DA600ABF4B3 /* SmartZhuyinMenu@2x.tiff */,
 				6AE210B015FC63CC003659FE /* PlainBopomofo.tiff */,
 				6AE210B115FC63CC003659FE /* PlainBopomofo@2x.tiff */,
 			);
@@ -685,8 +685,8 @@
 				6A833E4F2F0A0F7F0086AD0C /* bpmfvs-pua.txt in Resources */,
 				D4E33D8A27A838CF006DB1CF /* Localizable.strings in Resources */,
 				6A6ED16E2797650A0012872E /* template-exclude-phrases.txt in Resources */,
-				6A0D4F0815FC0DA600ABF4B3 /* Bopomofo.tiff in Resources */,
-				6A0D4F0915FC0DA600ABF4B3 /* Bopomofo@2x.tiff in Resources */,
+				6A0D4F0815FC0DA600ABF4B3 /* SmartZhuyinMenu.tiff in Resources */,
+				6A0D4F0915FC0DA600ABF4B3 /* SmartZhuyinMenu@2x.tiff in Resources */,
 				6A6ED16D2797650A0012872E /* template-exclude-phrases-plain-bpmf.txt in Resources */,
 				B0781B352ACA2655003D9F75 /* ServicesMenu.strings in Resources */,
 				6A2E40F6253A69DA00D1AE1D /* Images.xcassets in Resources */,
